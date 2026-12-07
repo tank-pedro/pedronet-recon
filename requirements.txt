@@ -1,0 +1,27 @@
+# PedroNet Recon — requirements.txt
+#
+# O script pedronet_recon.py usa apenas a biblioteca padrão do Python 3.
+# As ferramentas abaixo são programas externos, não pacotes Python,
+# e precisam estar instalados no sistema e disponíveis no PATH.
+#
+# Ferramentas externas necessárias:
+# - subfinder: encontra subdomínios de um domínio.
+#   https://github.com/projectdiscovery/subfinder
+# - httpx: verifica quais subdomínios estão ativos.
+#   https://github.com/projectdiscovery/httpx
+# - katana: rastreia (crawl) os endereços ativos e descobre URLs.
+#   https://github.com/projectdiscovery/katana
+# - nuclei: verifica vulnerabilidades conhecidas com templates públicos.
+#   https://github.com/projectdiscovery/nuclei
+#
+# Instalação com Go (exemplo):
+#   go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+#   go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest
+#   go install -v github.com/projectdiscovery/katana/cmd/katana@latest
+#   go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+#
+# Atualize os templates do nuclei com:
+#   nuclei -update-templates
+#
+# Requisito mínimo: Python 3.9 ou superior.
+# Não há dependências Python externas.
