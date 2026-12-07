@@ -1,0 +1,33 @@
+{
+  "dominio": "exemplo-inventado.lab",
+  "modo": "exemplo",
+  "observacao": "Dados inventados de exemplo. Nao correspondem a nenhum sistema real.",
+  "subdominios": [
+    "www.exemplo-inventado.lab",
+    "api.exemplo-inventado.lab",
+    "blog.exemplo-inventado.lab"
+  ],
+  "ativos": [
+    "https://www.exemplo-inventado.lab",
+    "https://api.exemplo-inventado.lab"
+  ],
+  "urls": [
+    "https://www.exemplo-inventado.lab/",
+    "https://www.exemplo-inventado.lab/sobre",
+    "https://api.exemplo-inventado.lab/v1/status"
+  ],
+  "achados": [
+    {
+      "template": "http/headers-inventado",
+      "severidade": "info",
+      "alvo": "https://www.exemplo-inventado.lab/",
+      "descricao": "Exemplo inventado: cabecalho de seguranca ausente."
+    },
+    {
+      "template": "http/tecnologia-inventada",
+      "severidade": "info",
+      "alvo": "https://api.exemplo-inventado.lab/v1/status",
+      "descricao": "Exemplo inventado: tecnologia detectada na resposta."
+    }
+  ]
+}
