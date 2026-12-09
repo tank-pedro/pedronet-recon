@@ -1,0 +1,35 @@
+# Workflow temporário: aplica ruff format ao código Python e envia o resultado.
+# Excluir este arquivo após a execução.
+name: Formatar código
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  formatar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar ruff
+        run: python -m pip install ruff
+      - name: Aplicar ruff format
+        run: ruff format .
+      - name: Commit e push da formatação
+        run: |
+          git config user.name "PedroNet"
+          git config user.email "pedronet@exemplo.invalid"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada a formatar."
+          else
+            git commit -m "Aplica ruff format ao codigo Python"
+            git push
+          fi
