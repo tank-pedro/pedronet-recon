@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8">
+<title>Relatório PedroNet Recon — lab.pedronet.local</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:.4rem .6rem;text-align:left}</style>
+</head><body>
+<h1>Relatório PedroNet Recon — lab.pedronet.local</h1>
+<p>Data de coleta: 2026-12-09T11:00:00+00:00 | Esquema: 2.0.0</p>
+<h2>Resumo por severidade</h2><table><tr><th>Severidade</th><th>Quantidade</th></tr>
+<tr><td>critical</td><td>0</td></tr>
+<tr><td>high</td><td>1</td></tr>
+<tr><td>medium</td><td>1</td></tr>
+<tr><td>low</td><td>0</td></tr>
+<tr><td>info</td><td>0</td></tr>
+</table><h2>Achados</h2>
+<h3>Cabeçalho de segurança ausente</h3>
+<p>Severidade: high<br>URL afetada: https://app.lab.pedronet.local/<br>Template: http/missing-security-headers<br>Evidência: X-Frame-Options ausente na resposta<br>Origem: nuclei<br>Recomendação: Corrigir com prioridade, aplicar o patch ou a mitigação e retestar.</p>
+<h3>Certificado TLS próximo do vencimento</h3>
+<p>Severidade: medium<br>URL afetada: https://lab.pedronet.local/<br>Template: ssl/tls-version<br>Evidência: certificado válido por menos de 30 dias<br>Origem: nuclei<br>Recomendação: Planejar a correção no próximo ciclo e registrar o risco aceito, se houver. Revisar a configuração de TLS e os certificados.</p>
+<h2>Etapas</h2><ul>
+<li>subfinder: ok</li>
+<li>httpx: ok</li>
+<li>katana: ok</li>
+<li>nuclei: ok</li>
+</ul></body></html>
