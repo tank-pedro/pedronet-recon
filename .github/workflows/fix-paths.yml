@@ -1,5 +1,7 @@
 # Workflow temporário: move arquivos criados em pastas duplicadas para o caminho correto.
 # Excluir este arquivo após a execução.
+# O arquivo .github/workflows/ci.yml é corrigido manualmente na interface,
+# pois o token do Actions não pode criar ou atualizar arquivos de workflow.
 name: Corrigir caminhos
 
 on:
@@ -7,7 +9,6 @@ on:
 
 permissions:
   contents: write
-  workflows: write
 
 jobs:
   corrigir-caminhos:
@@ -40,7 +41,6 @@ jobs:
           mover tests/test_validation.py/test_validation.py tests/test_validation.py
           mover tests/test_parsing.py/test_parsing.py tests/test_parsing.py
           mover tests/test_reports.py/test_reports.py tests/test_reports.py
-          mover .github/workflows/ci.yml/ci.yml .github/workflows/ci.yml
           mover config.example.json/config.example.json config.example.json
           mover requirements-dev.txt/requirements-dev.txt requirements-dev.txt
           mover exemplos/relatorio-exemplo.md/relatorio-exemplo.md exemplos/relatorio-exemplo.md
