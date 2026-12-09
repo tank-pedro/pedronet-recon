@@ -12,6 +12,35 @@ Guia em português com comandos de exemplo para as ferramentas públicas de reco
 exemplo-inventado.lab
 ```
 
+## Fluxo completo com o orquestrador
+
+O jeito recomendado é usar o orquestrador modular, que executa as quatro ferramentas em ordem e gera os relatórios em JSON, Markdown e HTML:
+
+```bash
+cp config.example.yaml config.yaml
+python pedronet_recon.py exemplo-inventado.lab --config config.yaml
+```
+
+Revisar o plano sem executar nada:
+
+```bash
+python pedronet_recon.py exemplo-inventado.lab --dry-run
+```
+
+Executar sem nenhuma chamada externa (modo de testes):
+
+```bash
+python pedronet_recon.py exemplo-inventado.lab --offline --sem-confirmacao
+```
+
+Executar somente uma etapa:
+
+```bash
+python pedronet_recon.py exemplo-inventado.lab --apenas nuclei
+```
+
+Saídas geradas em `resultados/`: `relatorio.json`, `relatorio.md` e `relatorio.html`. Exemplos dessas saídas, gerados apenas no ambiente de laboratório, estão em `exemplos/relatorio-exemplo.md`, `exemplos/relatorio-exemplo.html` e `resultado-exemplo.json`.
+
 ## 1. subfinder — encontrar subdomínios
 
 Encontra subdomínios do domínio de exemplo:
@@ -68,50 +97,28 @@ Rastrear um único endereço de exemplo:
 katana -u https://www.exemplo-inventado.lab -silent
 ```
 
-Salvar as URLs descobertas:
-
-```bash
-katana -list ativos.txt -silent -o urls.txt
-```
-
 ## 4. nuclei — verificar vulnerabilidades conhecidas
 
-Verifica as URLs com templates públicos do nuclei:
+Verifica vulnerabilidades conhecidas com templates públicos, a partir das URLs descobertas:
 
 ```bash
-nuclei -list urls.txt -silent
+nuclei -list urls.txt -silent -severity low,medium,high,critical
 ```
 
-Verificar um único endereço de exemplo:
+Ou a partir de um único endereço de exemplo:
 
 ```bash
 nuclei -u https://www.exemplo-inventado.lab -silent
 ```
 
-Salvar os achados em JSON:
-
-```bash
-nuclei -list urls.txt -silent -jsonl -o achados.jsonl
-```
-
-Atualizar os templates antes de usar:
+Atualizar os templates do nuclei antes de executar:
 
 ```bash
 nuclei -update-templates
 ```
 
-## Fluxo completo com o script deste projeto
-
-Sem nenhuma varredura na rede, apenas com dados inventados:
+## Testes
 
 ```bash
-python pedronet_recon.py --exemplo
+python -m pytest tests -q
 ```
-
-Fluxo completo em um alvo autorizado (somente com autorização por escrito):
-
-```bash
-python pedronet_recon.py exemplo-inventado.lab -o resultado.json
-```
-
-O resultado é salvo em JSON. Veja um exemplo inventado em `resultado-exemplo.json`.
