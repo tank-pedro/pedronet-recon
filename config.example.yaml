@@ -1,0 +1,52 @@
+# PedroNet Recon — exemplo de configuração
+# Copie para config.yaml e ajuste apenas escopos autorizados.
+# Nunca inclua credenciais, tokens ou dados pessoais neste arquivo.
+
+schema_version: "2.0.0"
+
+# Etapas habilitadas (true/false por ferramenta)
+etapas:
+  subfinder: true
+  httpx: true
+  katana: true
+  nuclei: true
+
+# Limites por ferramenta (segundos)
+timeouts:
+  subfinder: 300
+  httpx: 120
+  katana: 600
+  nuclei: 900
+  padrao: 120
+
+# Concorrência e limites de requisições
+threads: 10
+max_requisicoes_por_minuto: 120
+max_urls_por_alvo: 500
+
+# Escopo autorizado — só domínios listados aqui e em autorizacao.py
+# podem ser executados. Qualquer alvo fora desta lista é bloqueado.
+escopo_permitido:
+  - lab.pedronet.local
+  - lab.pedronet.exemplo
+
+# Profundidade de rastreamento (katana)
+profundidade_rastreamento: 3
+
+# Severidade mínima dos achados do nuclei a incluir no relatório
+# Valores aceitos: info, low, medium, high, critical
+severidade_minima: low
+
+# Saída
+saida:
+  diretorio: resultados
+  gerar_json: true
+  gerar_markdown: true
+  gerar_html: true
+
+# Segurança
+seguranca:
+  confirmar_antes_de_executar: true
+  modo_offline: false
+  registrar_stderr: true
+  max_caracteres_stderr: 2000
