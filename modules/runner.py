@@ -80,7 +80,12 @@ def executar_ferramenta(
         ), ""
     try:
         processo = subprocess.run(
-            comando, input=entrada, capture_output=True, text=True, timeout=timeout
+            comando,
+            input=entrada,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         return ResultadoEtapa(
