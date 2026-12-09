@@ -1,0 +1,4 @@
+# Dependências de desenvolvimento do PedroNet Recon (lint, formato e testes).
+# Uso: pip install -r requirements-dev.txt
+pytest>=8.0
+ruff>=0.6.0
