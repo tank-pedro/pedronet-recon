@@ -1,0 +1,57 @@
+# Workflow temporário: aplica correções automáticas do ruff check e ajustes manuais.
+# Excluir este arquivo após a execução.
+name: Corrigir lint
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  corrigir-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar ruff
+        run: python -m pip install ruff
+      - name: Ajustes que o ruff não corrige sozinho
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          # Remove shebang e declaração de codificação (EXE001 e UP009).
+          for nome in ("pedronet_recon.py", "autorizacao.py"):
+              caminho = Path(nome)
+              linhas = caminho.read_text(encoding="utf-8").splitlines(keepends=True)
+              linhas = [l for l in linhas if not l.startswith("#!") and "coding: utf-8" not in l]
+              caminho.write_text("".join(linhas), encoding="utf-8")
+          # Adiciona check=False à chamada de subprocess.run (PLW1510).
+          caminho = Path("modules/runner.py")
+          texto = caminho.read_text(encoding="utf-8")
+          texto = re.sub(r"(comando,\n\s*)input=entrada,", r"\1check=False,\n\1input=entrada,", texto, count=1)
+          caminho.write_text(texto, encoding="utf-8")
+          print("Ajustes manuais aplicados.")
+          PY
+      - name: Aplicar correções automáticas do ruff
+        run: ruff check --fix . || true
+      - name: Aplicar ruff format
+        run: ruff format .
+      - name: Mostrar lint restante
+        run: ruff check . || true
+      - name: Commit e push das correções
+        run: |
+          git config user.name "PedroNet"
+          git config user.email "pedronet@exemplo.invalid"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada a corrigir."
+          else
+            git commit -m "Corrige lint do ruff (check --fix e ajustes manuais)"
+            git push
+          fi
