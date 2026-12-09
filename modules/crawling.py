@@ -13,7 +13,7 @@ def parse_katana(saida: str) -> list:
         linha = linha.strip()
         if not linha:
             continue
-        if linha.startswith("http://") or linha.startswith("https://"):
+        if linha.startswith(("http://", "https://")):
             urls.append({"url": normalizar_url(linha), "origem": "katana"})
     return deduplicar(urls, chave="url")
 

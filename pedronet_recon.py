@@ -217,10 +217,9 @@ def main() -> int:
         config.confirmar_antes_de_executar
         and not args.sem_confirmacao
         and not config.modo_offline
-    ):
-        if not confirmar_execucao(dominio, config):
-            print("Execução cancelada pelo operador.")
-            return 0
+    ) and not confirmar_execucao(dominio, config):
+        print("Execução cancelada pelo operador.")
+        return 0
     if not adquirir_travamento():
         print("Já existe uma execução em andamento.", file=sys.stderr)
         return 2
