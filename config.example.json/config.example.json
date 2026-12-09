@@ -1,0 +1,37 @@
+{
+  "schema_version": "2.0.0",
+  "etapas": {
+    "subfinder": true,
+    "httpx": true,
+    "katana": true,
+    "nuclei": true
+  },
+  "timeouts": {
+    "subfinder": 300,
+    "httpx": 120,
+    "katana": 600,
+    "nuclei": 900,
+    "padrao": 120
+  },
+  "threads": 10,
+  "max_requisicoes_por_minuto": 120,
+  "max_urls_por_alvo": 500,
+  "escopo_permitido": [
+    "lab.pedronet.local",
+    "lab.pedronet.exemplo"
+  ],
+  "profundidade_rastreamento": 3,
+  "severidade_minima": "low",
+  "saida": {
+    "diretorio": "resultados",
+    "gerar_json": true,
+    "gerar_markdown": true,
+    "gerar_html": true
+  },
+  "seguranca": {
+    "confirmar_antes_de_executar": true,
+    "modo_offline": false,
+    "registrar_stderr": true,
+    "max_caracteres_stderr": 2000
+  }
+}
