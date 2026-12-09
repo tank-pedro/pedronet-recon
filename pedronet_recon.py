@@ -1,23 +1,34 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-PedroNet Recon — ferramenta de estudo da PedroNet (tank-pedro).
+PedroNet Recon — ferramenta profissional de reconhecimento da PedroNet.
 
-Orquestra ferramentas públicas de recon em um único fluxo:
-  1. subfinder — encontra subdomínios de um domínio.
-  2. httpx — verifica quais subdomínios estão ativos (alive).
-  3. katana — rastreia (crawl) os endereços ativos e descobre URLs.
-  4. nuclei — verifica vulnerabilidades conhecidas com templates públicos.
+Orquestra ferramentas públicas de reconhecimento em um único fluxo:
+1. subfinder — encontra subdomínios de um domínio.
+2. httpx — verifica quais subdomínios estão ativos (alive).
+3. katana — rastreia (crawl) os endereços ativos e descobre URLs.
+4. nuclei — verifica vulnerabilidades conhecidas com templates públicos.
 
 Os resultados são salvos em JSON.
 
+Autorização obrigatória
+----------------------
+Antes de qualquer ferramenta ser executada, o domínio é verificado em
+``autorizacao.py``. Somente domínios presentes na allowlist podem ser
+analisados. Qualquer domínio fora da allowlist é recusado imediatamente,
+sem nenhuma varredura na rede, e a recusa é registrada em ``execucoes.json``.
+
+Para autorizar um domínio, registre o consentimento com:
+
+    python autorizacao.py --dominio exemplo-inventado.lab \
+        --autorizador "Nome do responsável" \
+        --escopo "Reconhecimento de subdomínios e verificação de ativos"
+
 ATENÇÃO: use somente em alvos autorizados, com autorização por escrito.
-Nunca teste sem permissão.
+Nunca execute sem permissão.
 
-Modo de exemplo (sem nenhuma varredura na rede):
+Uso:
     python pedronet_recon.py --exemplo
-
-Uso real (somente com autorização por escrito):
     python pedronet_recon.py exemplo-inventado.lab
     python pedronet_recon.py exemplo-inventado.lab -o resultado.json
 """
@@ -25,13 +36,36 @@ Uso real (somente com autorização por escrito):
 # Importações da biblioteca padrão do Python.
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
+# Garante que o módulo de autorização seja encontrado quando o script é
+# executado a partir de outro diretório.
+DIRETORIO_BASE = Path(__file__).resolve().parent
+if str(DIRETORIO_BASE) not in sys.path:
+    sys.path.insert(0, str(DIRETORIO_BASE))
 
-# Dados inventados usados apenas no modo --exemplo.
+import autorizacao  # noqa: E402
+
+# Arquivos de controle gerados por este script.
+ARQUIVO_EXECUCOES = DIRETORIO_BASE / "execucoes.json"
+ARQUIVO_TRAVAMENTO = DIRETORIO_BASE / ".pedronet_recon.lock"
+
+# Limites de execução.
+MAX_EXECUCOES_SIMULTANEAS = 1
+TEMPO_LIMITE_PADRAO_SEGUNDOS = 300
+TEMPO_LIMITE_POR_FERRAMENTA = {
+    "subfinder": 300,
+    "httpx": 300,
+    "katana": 600,
+    "nuclei": 900,
+}
+
+# Dados de referência usados apenas no modo --exemplo.
 # Não correspondem a nenhum sistema real e não fazem varredura na rede.
 DADOS_EXEMPLO = {
     "dominio": "exemplo-inventado.lab",
@@ -55,144 +89,258 @@ DADOS_EXEMPLO = {
             "template": "http/headers-inventado",
             "severidade": "info",
             "alvo": "https://www.exemplo-inventado.lab/",
-            "descricao": "Exemplo inventado: cabecalho de seguranca ausente.",
+            "descricao": "Exemplo de referência: cabeçalho de segurança ausente.",
         }
     ],
 }
 
 
+def _agora_iso():
+    """Retorna a data e a hora atuais em ISO 8601 (UTC)."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def registrar_execucao(dominio, ferramentas_utilizadas, resultado, detalhes=None):
+    """Registra uma execução em ``execucoes.json``.
+
+    Cada registro contém data, domínio, ferramentas utilizadas e resultado.
+    O arquivo é uma lista JSON; registros anteriores são preservados.
+    """
+    registro = {
+        "data": _agora_iso(),
+        "dominio": dominio,
+        "ferramentas_utilizadas": list(ferramentas_utilizadas),
+        "resultado": resultado,
+        "detalhes": detalhes or {},
+    }
+    registros = []
+    if ARQUIVO_EXECUCOES.exists():
+        try:
+            registros = json.loads(ARQUIVO_EXECUCOES.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            registros = []
+    if not isinstance(registros, list):
+        registros = []
+    registros.append(registro)
+    ARQUIVO_EXECUCOES.write_text(
+        json.dumps(registros, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return registro
+
+
+def adquirir_travamento():
+    """Adquire o travamento de execução exclusiva.
+
+    Garante no máximo ``MAX_EXECUCOES_SIMULTANEAS`` execução por vez.
+    Retorna o descritor do arquivo de travamento ou levanta
+    ``RuntimeError`` quando já existe uma execução em andamento.
+    """
+    try:
+        descritor = os.open(
+            ARQUIVO_TRAVAMENTO, os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        )
+    except FileExistsError:
+        raise RuntimeError(
+            "Já existe uma execução em andamento. "
+            "Aguarde a conclusão antes de iniciar outra."
+        ) from None
+    os.write(descritor, f"{_agora_iso()}\n".encode("utf-8"))
+    return descritor
+
+
+def liberar_travamento(descritor):
+    """Libera o travamento de execução exclusiva."""
+    try:
+        os.close(descritor)
+    finally:
+        try:
+            ARQUIVO_TRAVAMENTO.unlink()
+        except FileNotFoundError:
+            pass
+
+
 def verificar_ferramenta(nome):
     """Verifica se uma ferramenta externa está instalada no PATH."""
-    caminho = shutil.which(nome)
-    if caminho is None:
-        print(f"[!] Ferramenta não encontrada: {nome}", file=sys.stderr)
-        print("    Veja requirements.txt para instalar as ferramentas.", file=sys.stderr)
-        return False
-    return True
+    return shutil.which(nome) is not None
 
 
-def executar(comando, descricao):
-    """Executa um comando externo e devolve as linhas da saída padrão."""
-    print(f"[*] {descricao}: {' '.join(comando)}")
+def executar_ferramenta(nome, comando, tempo_limite=None):
+    """Executa uma ferramenta externa com tempo limite por ferramenta.
+
+    Retorna a saída como lista de linhas. Se a ferramenta não estiver
+    instalada, retorna uma lista vazia e informa o fato. Se o tempo
+    limite for atingido, a execução é interrompida e o fato é informado.
+    """
+    if not verificar_ferramenta(nome):
+        print(f"[!] Ferramenta '{nome}' não encontrada. Pulando etapa.")
+        return []
+    limite = tempo_limite or TEMPO_LIMITE_POR_FERRAMENTA.get(
+        nome, TEMPO_LIMITE_PADRAO_SEGUNDOS
+    )
+    print(f"[*] Executando {nome} (tempo limite: {limite}s)...")
     try:
         processo = subprocess.run(
-            comando, capture_output=True, text=True, check=False, timeout=3600
+            comando,
+            capture_output=True,
+            text=True,
+            timeout=limite,
+            check=False,
         )
-    except FileNotFoundError:
-        print(f"[!] Comando não encontrado: {comando[0]}", file=sys.stderr)
-        return []
     except subprocess.TimeoutExpired:
-        print(f"[!] Tempo esgotado em: {descricao}", file=sys.stderr)
+        print(f"[!] Tempo limite de {limite}s atingido para '{nome}'. Etapa interrompida.")
         return []
-    if processo.returncode != 0 and processo.stderr:
-        print(f"[!] Aviso de {comando[0]}: {processo.stderr.strip()}", file=sys.stderr)
-    # Devolve apenas linhas não vazias, sem espaços nas pontas.
-    return [linha.strip() for linha in processo.stdout.splitlines() if linha.strip()]
+    if processo.returncode != 0:
+        print(f"[!] '{nome}' retornou código {processo.returncode}.")
+    return processo.stdout.splitlines()
 
 
-def salvar_json(caminho, dados):
-    """Salva o dicionário de resultados em um arquivo JSON."""
-    caminho = Path(caminho)
-    caminho.write_text(json.dumps(dados, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"[+] Resultados salvos em: {caminho}")
+def obter_subdominios(dominio):
+    """Encontra subdomínios com o subfinder."""
+    return executar_ferramenta("subfinder", ["subfinder", "-d", dominio, "-silent"])
 
 
-def modo_exemplo(saida):
-    """Executa apenas o modo de exemplo, com dados inventados e sem rede."""
-    print("[*] Modo --exemplo: usando apenas dados inventados, sem varredura na rede.")
-    salvar_json(saida, DADOS_EXEMPLO)
-    print("[+] Exemplo concluído. Subdomínios inventados:", len(DADOS_EXEMPLO["subdominios"]))
-    return 0
-
-
-def executar_recon(dominio, saida):
-    """Executa o fluxo completo de recon em um domínio autorizado."""
-    # Confere as ferramentas externas antes de começar.
-    ferramentas = ["subfinder", "httpx", "katana", "nuclei"]
-    faltando = [nome for nome in ferramentas if not verificar_ferramenta(nome)]
-    if faltando:
-        print(f"[!] Instale as ferramentas que faltam: {', '.join(faltando)}", file=sys.stderr)
-        return 1
-
-    # 1) subfinder: encontra subdomínios do domínio informado.
-    subdominios = executar(
-        ["subfinder", "-d", dominio, "-silent"],
-        "subfinder — buscando subdomínios",
-    )
-    print(f"[+] Subdomínios encontrados: {len(subdominios)}")
-
-    # 2) httpx: verifica quais subdomínios estão ativos.
-    ativos = []
-    if subdominios:
-        entrada = "\n".join(subdominios)
+def verificar_ativos(subdominios):
+    """Verifica quais subdomínios estão ativos com o httpx."""
+    if not subdominios:
+        return []
+    entrada = "\n".join(subdominios)
+    if not verificar_ferramenta("httpx"):
+        print("[!] Ferramenta 'httpx' não encontrada. Pulando etapa.")
+        return []
+    print("[*] Executando httpx (tempo limite: 300s)...")
+    try:
         processo = subprocess.run(
-            ["httpx", "-silent"], input=entrada,
-            capture_output=True, text=True, check=False, timeout=3600,
+            ["httpx", "-silent"],
+            input=entrada,
+            capture_output=True,
+            text=True,
+            timeout=TEMPO_LIMITE_POR_FERRAMENTA["httpx"],
+            check=False,
         )
-        ativos = [linha.strip() for linha in processo.stdout.splitlines() if linha.strip()]
-    print(f"[+] Endereços ativos: {len(ativos)}")
+    except subprocess.TimeoutExpired:
+        print("[!] Tempo limite de 300s atingido para 'httpx'. Etapa interrompida.")
+        return []
+    return processo.stdout.splitlines()
 
-    # 3) katana: rastreia os endereços ativos e descobre URLs.
+
+def rastrear_urls(ativos):
+    """Rastreia os endereços ativos com o katana."""
     urls = []
-    if ativos:
-        entrada = "\n".join(ativos)
-        processo = subprocess.run(
-            ["katana", "-silent"], input=entrada,
-            capture_output=True, text=True, check=False, timeout=3600,
+    for alvo in ativos:
+        urls.extend(
+            executar_ferramenta("katana", ["katana", "-u", alvo, "-silent"])
         )
-        urls = [linha.strip() for linha in processo.stdout.splitlines() if linha.strip()]
-    print(f"[+] URLs descobertas: {len(urls)}")
+    return urls
 
-    # 4) nuclei: verifica vulnerabilidades conhecidas com templates públicos.
+
+def verificar_vulnerabilidades(ativos):
+    """Verifica vulnerabilidades conhecidas com o nuclei."""
     achados = []
-    alvos = urls if urls else ativos
-    if alvos:
-        entrada = "\n".join(alvos)
-        processo = subprocess.run(
-            ["nuclei", "-silent", "-jsonl"], input=entrada,
-            capture_output=True, text=True, check=False, timeout=3600,
-        )
-        for linha in processo.stdout.splitlines():
-            linha = linha.strip()
-            if not linha:
-                continue
-            try:
-                achados.append(json.loads(linha))
-            except json.JSONDecodeError:
-                achados.append({"saida": linha})
-    print(f"[+] Achados do nuclei: {len(achados)}")
-
-    # Salva todos os resultados em JSON.
-    resultados = {
-        "dominio": dominio,
-        "modo": "recon",
-        "subdominios": subdominios,
-        "ativos": ativos,
-        "urls": urls,
-        "achados": achados,
-    }
-    salvar_json(saida, resultados)
-    return 0
+    for alvo in ativos:
+        saida = executar_ferramenta("nuclei", ["nuclei", "-u", alvo, "-silent"])
+        for linha in saida:
+            achados.append({"alvo": alvo, "achado": linha})
+    return achados
 
 
-def main():
-    """Ponto de entrada da CLI: lê os argumentos e escolhe o modo."""
+def principal():
+    """Ponto de entrada do PedroNet Recon."""
     parser = argparse.ArgumentParser(
-        description="PedroNet Recon: orquestra subfinder, httpx, katana e nuclei. "
-        "Use somente em alvos autorizados, com autorização por escrito."
+        description="PedroNet Recon — reconhecimento profissional com autorização prévia."
     )
-    parser.add_argument("dominio", nargs="?", help="Domínio alvo (somente com autorização por escrito).")
-    parser.add_argument("--exemplo", action="store_true", help="Roda apenas com dados inventados, sem varredura na rede.")
-    parser.add_argument("-o", "--saida", default="resultado.json", help="Arquivo JSON de saída (padrão: resultado.json).")
+    parser.add_argument("dominio", nargs="?", help="Domínio alvo autorizado")
+    parser.add_argument(
+        "-o", "--saida", default="resultado.json", help="Arquivo JSON de saída"
+    )
+    parser.add_argument(
+        "--exemplo",
+        action="store_true",
+        help="Mostra o formato de saída com dados de referência, sem varredura na rede",
+    )
     args = parser.parse_args()
 
+    # Modo de referência: usa o domínio de referência, que está na allowlist.
     if args.exemplo:
-        return modo_exemplo(args.saida)
+        dominio = DADOS_EXEMPLO["dominio"]
+        autorizacao.verificar_autorizacao(dominio)
+        Path(args.saida).write_text(
+            json.dumps(DADOS_EXEMPLO, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        registrar_execucao(dominio, ["modo-exemplo"], "concluido")
+        print(f"[*] Saída de referência salva em {args.saida}")
+        return 0
+
     if not args.dominio:
         parser.error("informe um domínio ou use --exemplo")
-    print("[!] Confirme que você tem autorização por escrito para testar este alvo.")
-    return executar_recon(args.dominio, args.saida)
+
+    dominio = autorizacao.normalizar_dominio(args.dominio)
+
+    # 1º PASSO — VERIFICAÇÃO DE AUTORIZAÇÃO (antes de qualquer ferramenta).
+    # Domínios fora da allowlist são recusados aqui, antes de qualquer
+    # varredura na rede, e a recusa é registrada.
+    try:
+        autorizacao.verificar_autorizacao(dominio)
+    except PermissionError as erro:
+        print(f"[!] Execução recusada: {erro}")
+        registrar_execucao(
+            dominio, [], "recusado", {"motivo": str(erro)}
+        )
+        return 1
+    print(f"[*] Domínio autorizado: {dominio}")
+
+    # 2º PASSO — LIMITE DE EXECUÇÃO: no máximo 1 execução por vez.
+    try:
+        travamento = adquirir_travamento()
+    except RuntimeError as erro:
+        print(f"[!] Execução recusada: {erro}")
+        registrar_execucao(
+            dominio, [], "recusado", {"motivo": str(erro)}
+        )
+        return 1
+
+    ferramentas_utilizadas = []
+    try:
+        subdominios = obter_subdominios(dominio)
+        ferramentas_utilizadas.append("subfinder")
+        print(f"[*] Subdomínios encontrados: {len(subdominios)}")
+
+        ativos = verificar_ativos(subdominios)
+        ferramentas_utilizadas.append("httpx")
+        print(f"[*] Ativos: {len(ativos)}")
+
+        urls = rastrear_urls(ativos)
+        ferramentas_utilizadas.append("katana")
+        print(f"[*] URLs encontradas: {len(urls)}")
+
+        achados = verificar_vulnerabilidades(ativos)
+        ferramentas_utilizadas.append("nuclei")
+        print(f"[*] Achados: {len(achados)}")
+
+        resultado = {
+            "data": _agora_iso(),
+            "dominio": dominio,
+            "subdominios": subdominios,
+            "ativos": ativos,
+            "urls": urls,
+            "achados": achados,
+        }
+        Path(args.saida).write_text(
+            json.dumps(resultado, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        print(f"[*] Resultado salvo em {args.saida}")
+        registrar_execucao(dominio, ferramentas_utilizadas, "concluido")
+        return 0
+    except Exception as erro:  # Registra falhas inesperadas no log.
+        registrar_execucao(
+            dominio, ferramentas_utilizadas, "erro", {"motivo": str(erro)}
+        )
+        raise
+    finally:
+        liberar_travamento(travamento)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(principal())
