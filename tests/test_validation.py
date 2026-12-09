@@ -1,4 +1,5 @@
 """Testes unitários de validação, normalização e deduplicação."""
+
 import unittest
 
 from modules.validation import (
@@ -34,20 +35,28 @@ class TestEscopo(unittest.TestCase):
 
 class TestNormalizarUrl(unittest.TestCase):
     def test_normaliza_host_e_porta(self):
-        self.assertEqual(normalizar_url("HTTPS://Lab.Pedronet.Local:443/a#b"),
-                         "https://lab.pedronet.local/a")
-        self.assertEqual(normalizar_url("lab.pedronet.local"), "https://lab.pedronet.local/")
+        self.assertEqual(
+            normalizar_url("HTTPS://Lab.Pedronet.Local:443/a#b"),
+            "https://lab.pedronet.local/a",
+        )
+        self.assertEqual(
+            normalizar_url("lab.pedronet.local"), "https://lab.pedronet.local/"
+        )
 
     def test_preserva_query(self):
-        self.assertEqual(normalizar_url("https://lab.pedronet.local/busca?q=1"),
-                         "https://lab.pedronet.local/busca?q=1")
+        self.assertEqual(
+            normalizar_url("https://lab.pedronet.local/busca?q=1"),
+            "https://lab.pedronet.local/busca?q=1",
+        )
 
 
 class TestDeduplicar(unittest.TestCase):
     def test_preserva_primeira_origem(self):
-        itens = [{"url": "https://a.local/", "origem": "httpx"},
-                 {"url": "https://a.local/", "origem": "katana"},
-                 {"url": "https://b.local/", "origem": "katana"}]
+        itens = [
+            {"url": "https://a.local/", "origem": "httpx"},
+            {"url": "https://a.local/", "origem": "katana"},
+            {"url": "https://b.local/", "origem": "katana"},
+        ]
         resultado = deduplicar(itens, chave="url")
         self.assertEqual(len(resultado), 2)
         self.assertEqual(resultado[0]["origem"], "httpx")

@@ -77,7 +77,7 @@ def normalizar_dominio(dominio):
     valor = str(dominio).strip().lower()
     for esquema in ("https://", "http://"):
         if valor.startswith(esquema):
-            valor = valor[len(esquema):]
+            valor = valor[len(esquema) :]
             break
     valor = valor.split("/", 1)[0].split(":", 1)[0]
     if valor.startswith("www."):
@@ -196,9 +196,13 @@ def principal():
 
     if args.dominio:
         if not args.autorizador or not args.escopo:
-            parser.error("--autorizador e --escopo são obrigatórios para registrar o consentimento")
+            parser.error(
+                "--autorizador e --escopo são obrigatórios para registrar o consentimento"
+            )
         try:
-            registro = registrar_consentimento(args.dominio, args.autorizador, args.escopo)
+            registro = registrar_consentimento(
+                args.dominio, args.autorizador, args.escopo
+            )
         except ValueError as erro:
             print(f"Não foi possível registrar: {erro}")
             return 1

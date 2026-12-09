@@ -1,4 +1,5 @@
 """Testes unitários de parsing das saídas de subfinder, httpx, katana e nuclei."""
+
 import json
 import unittest
 
@@ -22,7 +23,13 @@ class TestParseSubfinder(unittest.TestCase):
 
 class TestParseHttpx(unittest.TestCase):
     def test_extrai_hosts_ativos(self):
-        linha = json.dumps({"url": "https://APP.lab.pedronet.local:443/", "status-code": 200, "title": "Lab"})
+        linha = json.dumps(
+            {
+                "url": "https://APP.lab.pedronet.local:443/",
+                "status-code": 200,
+                "title": "Lab",
+            }
+        )
         resultado = parse_httpx(linha + "\nlinha invalida\n")
         self.assertEqual(len(resultado), 1)
         self.assertEqual(resultado[0]["url"], "https://app.lab.pedronet.local/")
@@ -41,8 +48,18 @@ class TestParseKatana(unittest.TestCase):
 class TestParseNuclei(unittest.TestCase):
     def test_filtra_por_severidade_minima(self):
         def linha(sev):
-            return json.dumps({"template-id": "http/missing-header", "matched-at": "https://lab.pedronet.local/",
-                                 "info": {"name": "Cabeçalho ausente", "severity": sev, "description": "d"}})
+            return json.dumps(
+                {
+                    "template-id": "http/missing-header",
+                    "matched-at": "https://lab.pedronet.local/",
+                    "info": {
+                        "name": "Cabeçalho ausente",
+                        "severity": sev,
+                        "description": "d",
+                    },
+                }
+            )
+
         resultado = parse_nuclei(linha("info") + "\n" + linha("high") + "\n", "low")
         self.assertEqual(len(resultado), 1)
         self.assertEqual(resultado[0]["severidade"], "high")
@@ -52,12 +69,16 @@ class TestParseNuclei(unittest.TestCase):
 
 class TestRunnerOffline(unittest.TestCase):
     def test_modo_offline_nao_executa(self):
-        etapa, saida = executar_ferramenta("subfinder", ["subfinder", "-d", "x"], 10, offline=True)
+        etapa, saida = executar_ferramenta(
+            "subfinder", ["subfinder", "-d", "x"], 10, offline=True
+        )
         self.assertEqual(etapa.status, "pulado_offline")
         self.assertEqual(saida, "")
 
     def test_ferramenta_ausente(self):
-        etapa, _ = executar_ferramenta("inexistente", ["ferramenta-que-nao-existe-xyz"], 10)
+        etapa, _ = executar_ferramenta(
+            "inexistente", ["ferramenta-que-nao-existe-xyz"], 10
+        )
         self.assertEqual(etapa.status, "nao_encontrado")
         self.assertTrue(etapa.motivo)
 

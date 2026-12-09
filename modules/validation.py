@@ -3,6 +3,7 @@
 Cada resultado preserva a origem (ferramenta que o produziu) para
 que o relatório final mostre de onde veio cada achado.
 """
+
 from __future__ import annotations
 
 import re
@@ -43,7 +44,9 @@ def normalizar_url(url: str, esquema_padrao: str = "https") -> str:
     partes = urlparse(url)
     host = partes.hostname.lower() if partes.hostname else ""
     porta = partes.port
-    if (partes.scheme == "https" and porta == 443) or (partes.scheme == "http" and porta == 80):
+    if (partes.scheme == "https" and porta == 443) or (
+        partes.scheme == "http" and porta == 80
+    ):
         porta = None
     netloc = host + (f":{porta}" if porta else "")
     caminho = partes.path or "/"

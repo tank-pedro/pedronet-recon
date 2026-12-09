@@ -4,6 +4,7 @@ Aceita YAML (quando PyYAML está instalado) e JSON. Sem PyYAML,
 arquivos YAML simples no formato dos exemplos são lidos por um
 interpretador mínimo; JSON funciona sempre, sem dependências.
 """
+
 from __future__ import annotations
 
 import json
@@ -21,10 +22,15 @@ class Config:
 
     schema_version: str = SCHEMA_VERSION
     etapas: dict = field(default_factory=lambda: {n: True for n in FERRAMENTAS})
-    timeouts: dict = field(default_factory=lambda: {
-        "subfinder": 300, "httpx": 120, "katana": 600,
-        "nuclei": 900, "padrao": 120,
-    })
+    timeouts: dict = field(
+        default_factory=lambda: {
+            "subfinder": 300,
+            "httpx": 120,
+            "katana": 600,
+            "nuclei": 900,
+            "padrao": 120,
+        }
+    )
     threads: int = 10
     max_requisicoes_por_minuto: int = 120
     max_urls_por_alvo: int = 500
@@ -100,12 +106,14 @@ def _interpretar_yaml_simples(texto: str) -> dict:
 
 
 def _corrigir_listas(texto: str, dados: dict) -> dict:
-    linhas = [l for l in texto.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    linhas = [
+        l for l in texto.splitlines() if l.strip() and not l.lstrip().startswith("#")
+    ]
     for i, linha in enumerate(linhas):
         if linha.rstrip().endswith(":") and ":" in linha:
             chave = linha.strip()[:-1]
             itens = []
-            for proxima in linhas[i + 1:]:
+            for proxima in linhas[i + 1 :]:
                 if proxima.strip().startswith("- "):
                     itens.append(_escalar(proxima.strip()[2:].strip()))
                 else:
@@ -138,15 +146,23 @@ def _mesclar(dados: dict) -> Config:
         return cfg
     cfg.schema_version = str(dados.get("schema_version", SCHEMA_VERSION))
     if isinstance(dados.get("etapas"), dict):
-        cfg.etapas.update({k: bool(v) for k, v in dados["etapas"].items() if k in FERRAMENTAS})
+        cfg.etapas.update(
+            {k: bool(v) for k, v in dados["etapas"].items() if k in FERRAMENTAS}
+        )
     if isinstance(dados.get("timeouts"), dict):
         cfg.timeouts.update({k: int(v) for k, v in dados["timeouts"].items()})
-    for campo in ("threads", "max_requisicoes_por_minuto", "max_urls_por_alvo",
-                  "profundidade_rastreamento"):
+    for campo in (
+        "threads",
+        "max_requisicoes_por_minuto",
+        "max_urls_por_alvo",
+        "profundidade_rastreamento",
+    ):
         if campo in dados:
             setattr(cfg, campo, int(dados[campo]))
     if isinstance(dados.get("escopo_permitido"), list):
-        cfg.escopo_permitido = [str(d).strip().lower() for d in dados["escopo_permitido"]]
+        cfg.escopo_permitido = [
+            str(d).strip().lower() for d in dados["escopo_permitido"]
+        ]
     if dados.get("severidade_minima") in SEVERIDADES:
         cfg.severidade_minima = str(dados["severidade_minima"])
     saida = dados.get("saida") or {}
@@ -157,7 +173,9 @@ def _mesclar(dados: dict) -> Config:
         cfg.gerar_html = bool(saida.get("gerar_html", True))
     seguranca = dados.get("seguranca") or {}
     if isinstance(seguranca, dict):
-        cfg.confirmar_antes_de_executar = bool(seguranca.get("confirmar_antes_de_executar", True))
+        cfg.confirmar_antes_de_executar = bool(
+            seguranca.get("confirmar_antes_de_executar", True)
+        )
         cfg.modo_offline = bool(seguranca.get("modo_offline", False))
         cfg.max_caracteres_stderr = int(seguranca.get("max_caracteres_stderr", 2000))
     return cfg
