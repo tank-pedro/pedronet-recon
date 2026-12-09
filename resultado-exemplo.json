@@ -1,33 +1,57 @@
 {
+  "schema_version": "2.0.0",
   "dominio": "exemplo-inventado.lab",
-  "modo": "exemplo",
+  "data_coleta": "2026-12-09T11:00:00+00:00",
   "observacao": "Dados inventados de exemplo. Nao correspondem a nenhum sistema real.",
   "subdominios": [
-    "www.exemplo-inventado.lab",
-    "api.exemplo-inventado.lab",
-    "blog.exemplo-inventado.lab"
+    {"dominio": "www.exemplo-inventado.lab", "origem": "subfinder"},
+    {"dominio": "api.exemplo-inventado.lab", "origem": "subfinder"},
+    {"dominio": "blog.exemplo-inventado.lab", "origem": "subfinder"}
   ],
-  "ativos": [
-    "https://www.exemplo-inventado.lab",
-    "https://api.exemplo-inventado.lab"
+  "hosts_ativos": [
+    {"url": "https://www.exemplo-inventado.lab/", "status_http": 200, "titulo": "Exemplo", "origem": "httpx"},
+    {"url": "https://api.exemplo-inventado.lab/", "status_http": 200, "titulo": "API", "origem": "httpx"}
   ],
   "urls": [
-    "https://www.exemplo-inventado.lab/",
-    "https://www.exemplo-inventado.lab/sobre",
-    "https://api.exemplo-inventado.lab/v1/status"
+    {"url": "https://www.exemplo-inventado.lab/", "origem": "katana"},
+    {"url": "https://www.exemplo-inventado.lab/sobre", "origem": "katana"},
+    {"url": "https://api.exemplo-inventado.lab/v1/status", "origem": "katana"}
   ],
   "achados": [
     {
       "template": "http/headers-inventado",
+      "nome": "Exemplo inventado: cabecalho de seguranca ausente",
       "severidade": "info",
-      "alvo": "https://www.exemplo-inventado.lab/",
-      "descricao": "Exemplo inventado: cabecalho de seguranca ausente."
+      "url_afetada": "https://www.exemplo-inventado.lab/",
+      "evidencia": "Cabecalho X-Frame-Options ausente na resposta",
+      "descricao": "Exemplo inventado: cabecalho de seguranca ausente.",
+      "referencias": [],
+      "origem": "nuclei",
+      "recomendacao": "Registrar como observacao e revisar nas proximas verificacoes."
     },
     {
       "template": "http/tecnologia-inventada",
+      "nome": "Exemplo inventado: tecnologia detectada na resposta",
       "severidade": "info",
-      "alvo": "https://api.exemplo-inventado.lab/v1/status",
-      "descricao": "Exemplo inventado: tecnologia detectada na resposta."
+      "url_afetada": "https://api.exemplo-inventado.lab/v1/status",
+      "evidencia": "Cabecalho Server presente na resposta",
+      "descricao": "Exemplo inventado: tecnologia detectada na resposta.",
+      "referencias": [],
+      "origem": "nuclei",
+      "recomendacao": "Registrar como observacao e revisar nas proximas verificacoes."
     }
+  ],
+  "resumo_severidade": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "info": 2
+  },
+  "etapas": [
+    {"ferramenta": "subfinder", "status": "ok", "codigo_saida": 0, "tempo_execucao_s": 1.5, "stderr": "", "quantidade_resultados": 3, "motivo": ""},
+    {"ferramenta": "httpx", "status": "ok", "codigo_saida": 0, "tempo_execucao_s": 2.1, "stderr": "", "quantidade_resultados": 2, "motivo": ""},
+    {"ferramenta": "katana", "status": "ok", "codigo_saida": 0, "tempo_execucao_s": 3.0, "stderr": "", "quantidade_resultados": 3, "motivo": ""},
+    {"ferramenta": "nuclei", "status": "ok", "codigo_saida": 0, "tempo_execucao_s": 4.2, "stderr": "", "quantidade_resultados": 2, "motivo": ""}
   ]
 }
