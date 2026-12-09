@@ -17,7 +17,127 @@ O script `pedronet_recon.py` orquestra as ferramentas públicas de recon:
 3. **katana** — rastreia (crawl) os endereços ativos e descobre URLs.
 4. **nuclei** — verifica vulnerabilidades conhecidas com templates públicos.
 
-Os resultados são salvos em JSON.
+Os resultados são salvos em JSON, Markdown e HTML, com `schema_version: "2.0.0"`, origem de cada resultado e status de cada etapa.
+
+## Estrutura modular
+
+```text
+pedronet_recon.py        # orquestrador: carrega a config, confirma e executa
+config.example.yaml      # exemplo de configuração (YAML)
+config.example.json      # exemplo de configuração (JSON)
+autorizacao.py           # allowlist e registro de consentimento
+modules/
+  config.py              # carga e validação da configuração
+  validation.py          # validação de domínio, normalização de URL, deduplicação
+  runner.py              # execução por ferramenta: status, código, tempo, stderr
+  discovery.py           # subfinder + httpx
+  crawling.py            # katana
+  analysis.py            # nuclei, severidade e recomendações defensivas
+  reports.py             # relatórios JSON, Markdown (relatorio.md) e HTML (relatorio.html)
+tests/                   # testes unitários (validação, parsing e relatórios)
+.github/workflows/ci.yml # lint, formato e testes no GitHub Actions
+```
+
+## Instalação
+
+Pré-requisitos: Python 3.11 ou superior e as ferramentas externas `subfinder`, `httpx`, `katana` e `nuclei` instaladas no PATH. Sem elas, cada etapa registra `nao_encontrado` e as demais continuam.
+
+### Linux (Debian/Ubuntu)
+
+```bash
+git clone https://github.com/tank-pedro/pedronet-recon.git
+cd pedronet-recon
+sudo apt update && sudo apt install -y python3 python3-pip
+pip install -r requirements.txt
+# Ferramentas externas (via Go): go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+# e o equivalente para httpx, katana e nuclei.
+```
+
+### macOS
+
+```bash
+git clone https://github.com/tank-pedro/pedronet-recon.git
+cd pedronet-recon
+brew install python@3.12
+pip install -r requirements.txt
+# Ferramentas externas: brew install subfinder httpx katana nuclei
+```
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/tank-pedro/pedronet-recon.git
+cd pedronet-recon
+py -m pip install -r requirements.txt
+# Ferramentas externas: instale via Go (go install ...) ou via gerenciador de pacotes,
+# e confirme que subfinder, httpx, katana e nuclei estão no PATH.
+```
+
+### Desenvolvimento (testes e lint)
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests -q
+ruff check .
+ruff format --check .
+```
+
+## Configuração
+
+Copie um dos exemplos e ajuste apenas escopos autorizados:
+
+```bash
+cp config.example.yaml config.yaml
+# ou: cp config.example.json config.json
+```
+
+```yaml
+schema_version: "2.0.0"
+etapas:
+  subfinder: true
+  httpx: true
+  katana: true
+  nuclei: true
+timeouts:
+  subfinder: 300
+  httpx: 120
+  katana: 600
+  nuclei: 900
+threads: 10
+max_requisicoes_por_minuto: 120
+escopo_permitido:
+  - lab.pedronet.local
+profundidade_rastreamento: 3
+severidade_minima: low
+```
+
+A configuração habilita ou desabilita cada etapa, define timeouts, threads, escopo permitido, profundidade de rastreamento e severidade mínima. Domínios fora de `escopo_permitido` e fora da allowlist de `autorizacao.py` são bloqueados antes de qualquer execução.
+
+## Uso
+
+```bash
+python pedronet_recon.py lab.pedronet.local --config config.yaml
+python pedronet_recon.py --dominio lab.pedronet.local --apenas nuclei
+python pedronet_recon.py lab.pedronet.local --dry-run
+python pedronet_recon.py lab.pedronet.local --offline --sem-confirmacao
+```
+
+- `--dry-run`: mostra o plano de execução sem executar nenhuma ferramenta.
+- `--offline`: modo totalmente offline, sem ferramentas externas — usado para testes.
+- `--sem-confirmacao`: pula a confirmação manual (use apenas em automação autorizada).
+- `--apenas`: executa somente uma etapa (`subfinder`, `httpx`, `katana` ou `nuclei`).
+
+Antes da execução real, a ferramenta pede confirmação digitando `CONFIRMAR`. Apenas uma execução por vez é permitida (travamento por arquivo `.pedronet_recon.lock`).
+
+## Relatórios
+
+Cada execução gera, no diretório de saída (padrão `resultados/`):
+
+- `relatorio.json` — resultado bruto versionado (`schema_version`), com subdomínios, hosts, URLs, achados e o status de cada etapa (status, código de saída, tempo, stderr e quantidade de resultados).
+- `relatorio.md` — resumo em Markdown com severidade, evidência, URL afetada, template usado, data de coleta e recomendações defensivas.
+- `relatorio.html` — o mesmo resumo em HTML.
+
+Exemplos de saída gerados apenas no ambiente de laboratório estão em `exemplos/relatorio-exemplo.md`, `exemplos/relatorio-exemplo.html` e `resultado-exemplo.json`.
 
 ## Fluxo de autorização
 
@@ -27,13 +147,13 @@ Nenhuma ferramenta é executada sem autorização. O fluxo é o seguinte:
 2. **Adicione o domínio à allowlist** em `autorizacao.py`, no conjunto `DOMINIOS_AUTORIZADOS`.
 3. **Registre o consentimento** com o comando abaixo, informando domínio, autorizador e escopo:
 
-   ```bash
-   python autorizacao.py --dominio exemplo-inventado.lab \
-       --autorizador "Nome do responsável" \
-       --escopo "Reconhecimento de subdomínios e verificação de ativos"
-   ```
+```bash
+python autorizacao.py --dominio exemplo-inventado.lab \
+  --autorizador "Nome do responsável" \
+  --escopo "Reconhecimento de subdomínios e verificação de ativos"
+```
 
-4. **Execute a ferramenta.** A verificação de autorização é o primeiro passo de `pedronet_recon.py`, antes de qualquer ferramenta. Um domínio fora da allowlist é recusado imediatamente, sem nenhuma varredura na rede, e a recusa é registrada em `execucoes.json`.
+4. **Execute a ferramenta.** A verificação de autorização é o primeiro passo de `pedronet_recon.py`, antes de qualquer ferramenta externa.
 
 Para verificar um domínio antes de executar:
 
@@ -44,12 +164,12 @@ python autorizacao.py --listar
 
 ## Allowlist
 
-A allowlist é definida em `autorizacao.py`, no conjunto `DOMINIOS_AUTORIZADOS`, e é a única fonte de domínios que podem ser analisados.
+A allowlist é definida em `autorizacao.py`, no conjunto `DOMINIOS_AUTORIZADOS`, e é a única fonte de domínios autorizados:
 
 - Somente os domínios listados nela podem ser analisados.
-- Inicialmente, ela contém apenas o domínio de exemplo do próprio usuário, `exemplo-inventado.lab`, claramente marcado no código como domínio de exemplo. Substitua-o pelo seu próprio domínio autorizado antes de qualquer uso em ambiente real.
+- Inicialmente, ela contém apenas o domínio de exemplo do próprio usuário, `exemplo-inventado.lab`, criado pelo `autorizacao.py`.
 - Nunca adicione domínios de terceiros sem autorização por escrito do responsável.
-- A função `verificar_autorizacao()` normaliza o domínio (remove esquema, caminho e prefixo `www.`) e bloqueia qualquer domínio fora da allowlist.
+- A função `verificar_autorizacao()` normaliza o domínio (remove esquema, caminho e prefixo `www.`) e bloqueia domínios não autorizados.
 
 ## Registro de consentimento (`autorizacoes.json`)
 
@@ -60,57 +180,25 @@ Cada autorização concedida é registrada em `autorizacoes.json` pela função 
 - **autorizador** — o responsável que concedeu a autorização;
 - **escopo** — o escopo autorizado da análise.
 
-O registro documenta a autorização concedida e não a substitui: o domínio também precisa estar na allowlist para ser analisado. Registros anteriores são preservados; cada novo consentimento é adicionado à lista.
+O registro documenta a autorização concedida e não a substitui: o domínio também precisa estar na allowlist.
 
-## Limites de execução
+## Segurança
 
-- **Máximo de 1 execução por vez.** Enquanto uma execução estiver em andamento, qualquer outra é recusada e a recusa é registrada.
-- **Tempo limite por ferramenta.** Cada ferramenta tem um tempo máximo de execução: `subfinder` 300 s, `httpx` 300 s, `katana` 600 s e `nuclei` 900 s. Quando o limite é atingido, a etapa é interrompida e a execução continua com as etapas seguintes.
-- **Registro de execuções (`execucoes.json`).** Toda execução — concluída, recusada ou com erro — é registrada com data, domínio, ferramentas utilizadas e resultado, para auditoria.
+- Allowlist obrigatória em `autorizacao.py` e escopo em `config.yaml`/`config.json`.
+- Confirmação manual antes da execução real e modo `--dry-run` para revisar o plano.
+- Limites de requisições (`max_requisicoes_por_minuto`), timeouts por ferramenta e número máximo de URLs.
+- Modo `--offline` para testes, sem nenhuma chamada externa.
+- Nenhum dado sensível é impresso ou armazenado: o stderr registrado é limitado e linhas com credenciais são descartadas.
 
-## Instalação
-
-Pré-requisitos: Python 3.10 ou superior, além das ferramentas externas `subfinder`, `httpx`, `katana` e `nuclei`.
-
-```bash
-git clone https://github.com/tank-pedro/pedronet-recon.git
-cd pedronet-recon
-pip install -r requirements.txt
-```
-
-## Uso
+## Testes e CI
 
 ```bash
-# Mostra o formato de saída com dados de referência, sem varredura na rede
-python pedronet_recon.py --exemplo
-
-# Analisa um domínio autorizado (o domínio de exemplo está na allowlist)
-python pedronet_recon.py exemplo-inventado.lab
-
-# Analisa um domínio autorizado e salva o resultado em outro arquivo
-python pedronet_recon.py exemplo-inventado.lab -o resultado.json
+python -m pytest tests -q
+python -m compileall pedronet_recon.py modules tests autorizacao.py
 ```
 
-## Saída
+O workflow `.github/workflows/ci.yml` executa, em Python 3.11 e 3.12: lint (`ruff check`), formato (`ruff format --check`), testes (`pytest`), validação dos exemplos de configuração e uma execução em modo offline com `--dry-run`.
 
-O resultado é salvo em JSON (padrão: `resultado.json`) com data, domínio, subdomínios, ativos, URLs e achados. Veja o formato em [`exemplos.md`](exemplos.md) e um exemplo de saída em [`resultado-exemplo.json`](resultado-exemplo.json).
+## Licença
 
-## Estrutura do repositório
-
-| Arquivo | Descrição |
-| --- | --- |
-| `pedronet_recon.py` | Orquestrador do reconhecimento, com verificação de autorização, registro de execuções e limites. |
-| `autorizacao.py` | Allowlist de domínios autorizados, verificação de autorização e registro de consentimento. |
-| `README.md` | Documentação do repositório. |
-| `requirements.txt` | Dependências Python. |
-| `exemplos.md` | Exemplos de uso e de saída. |
-| `resultado-exemplo.json` | Exemplo de arquivo de resultado. |
-| `autorizacoes.json` | Gerado ao registrar consentimentos. |
-| `execucoes.json` | Gerado a cada execução, com data, domínio, ferramentas utilizadas e resultado. |
-
-## Segurança e uso responsável
-
-- Analise somente domínios autorizados, com autorização por escrito e dentro do escopo concedido.
-- Não inclua neste repositório credenciais, senhas, dados de clientes reais ou documentos pessoais.
-- Revise os arquivos de registro (`autorizacoes.json` e `execucoes.json`) antes de compartilhá-los.
-- Mantenha as ferramentas externas atualizadas e revise os achados antes de qualquer ação corretiva.
+Uso restrito a ambientes e domínios autorizados. Consulte o responsável pelo repositório antes de qualquer uso.
