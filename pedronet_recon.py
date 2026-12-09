@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 PedroNet Recon — ferramenta profissional de reconhecimento da PedroNet.
 
@@ -24,21 +22,21 @@ Nunca execute sem permissão. Nenhum dado sensível é impresso ou gravado.
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 DIRETORIO_BASE = Path(__file__).resolve().parent
 if str(DIRETORIO_BASE) not in sys.path:
     sys.path.insert(0, str(DIRETORIO_BASE))
 
-import autorizacao  # noqa: E402
-from modules.analysis import analisar_com_nuclei  # noqa: E402
-from modules.config import SCHEMA_VERSION, carregar_config  # noqa: E402
-from modules.crawling import rastrear_urls  # noqa: E402
-from modules.discovery import descobrir_subdominios, validar_hosts_ativos  # noqa: E402
-from modules.reports import montar_resultado, salvar_relatorios  # noqa: E402
-from modules.runner import ResultadoEtapa  # noqa: E402
-from modules.validation import dominio_no_escopo, validar_dominio  # noqa: E402
+import autorizacao
+from modules.analysis import analisar_com_nuclei
+from modules.config import SCHEMA_VERSION, carregar_config
+from modules.crawling import rastrear_urls
+from modules.discovery import descobrir_subdominios, validar_hosts_ativos
+from modules.reports import montar_resultado, salvar_relatorios
+from modules.runner import ResultadoEtapa
+from modules.validation import dominio_no_escopo, validar_dominio
 
 ARQUIVO_EXECUCOES = DIRETORIO_BASE / "execucoes.json"
 ARQUIVO_TRAVAMENTO = DIRETORIO_BASE / ".pedronet_recon.lock"
@@ -206,7 +204,7 @@ def main() -> int:
     if not autorizado:
         registrar_execucao(
             {
-                "data": datetime.now(timezone.utc).isoformat(),
+                "data": datetime.now(UTC).isoformat(),
                 "dominio": dominio,
                 "status": "recusado",
                 "motivo": motivo,

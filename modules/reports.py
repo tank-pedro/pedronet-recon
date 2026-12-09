@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from modules.analysis import resumo_por_severidade
@@ -24,7 +24,7 @@ def montar_resultado(
     return {
         "schema_version": SCHEMA_VERSION,
         "dominio": dominio,
-        "data_coleta": data_coleta or datetime.now(timezone.utc).isoformat(),
+        "data_coleta": data_coleta or datetime.now(UTC).isoformat(),
         "subdominios": subdominios,
         "hosts_ativos": hosts,
         "urls": urls,

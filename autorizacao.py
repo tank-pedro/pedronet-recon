@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Autorização — PedroNet Recon.
 
@@ -37,7 +35,7 @@ Nunca analise um domínio sem autorização por escrito do responsável.
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Arquivo de registro de consentimento (criado ao lado deste módulo).
@@ -63,7 +61,7 @@ DOMINIOS_AUTORIZADOS = {
 
 def _agora_iso():
     """Retorna a data e a hora atuais em ISO 8601 (UTC)."""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def normalizar_dominio(dominio):
@@ -80,8 +78,7 @@ def normalizar_dominio(dominio):
             valor = valor[len(esquema) :]
             break
     valor = valor.split("/", 1)[0].split(":", 1)[0]
-    if valor.startswith("www."):
-        valor = valor[4:]
+    valor = valor.removeprefix("www.")
     valor = valor.rstrip(".")
     if not valor:
         raise ValueError("Informe um domínio válido.")
