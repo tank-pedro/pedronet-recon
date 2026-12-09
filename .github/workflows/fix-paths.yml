@@ -1,0 +1,60 @@
+# Workflow temporário: move arquivos criados em pastas duplicadas para o caminho correto.
+# Excluir este arquivo após a execução.
+name: Corrigir caminhos
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  corrigir-caminhos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Mover arquivos para o caminho correto
+        run: |
+          set -e
+          mover() {
+            origem="$1"
+            destino="$2"
+            if [ ! -f "$origem" ]; then
+              echo "Ausente, pulando: $origem"
+              return 0
+            fi
+            tmp="$destino.tmp-correcao"
+            mv "$origem" "$tmp"
+            rmdir "$(dirname "$origem")"
+            mv "$tmp" "$destino"
+            echo "Movido: $origem -> $destino"
+          }
+          mover modules/validation.py/validation.py modules/validation.py
+          mover modules/runner.py/runner.py modules/runner.py
+          mover modules/discovery.py/discovery.py modules/discovery.py
+          mover modules/crawling.py/crawling.py modules/crawling.py
+          mover modules/analysis.py/analysis.py modules/analysis.py
+          mover modules/reports.py/reports.py modules/reports.py
+          mover tests/test_validation.py/test_validation.py tests/test_validation.py
+          mover tests/test_parsing.py/test_parsing.py tests/test_parsing.py
+          mover tests/test_reports.py/test_reports.py tests/test_reports.py
+          mover .github/workflows/ci.yml/ci.yml .github/workflows/ci.yml
+          mover config.example.json/config.example.json config.example.json
+          mover requirements-dev.txt/requirements-dev.txt requirements-dev.txt
+          mover exemplos/relatorio-exemplo.md/relatorio-exemplo.md exemplos/relatorio-exemplo.md
+          mover exemplos/relatorio-exemplo.html/relatorio-exemplo.html exemplos/relatorio-exemplo.html
+          echo "--- Estrutura após a correção ---"
+          find modules tests .github exemplos -type f | sort
+          ls -la config.example.json requirements-dev.txt
+      - name: Commit e push da correção
+        run: |
+          git config user.name "PedroNet"
+          git config user.email "pedronet@exemplo.invalid"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada a corrigir."
+          else
+            git commit -m "Move arquivos para os caminhos corretos"
+            git push
+          fi
